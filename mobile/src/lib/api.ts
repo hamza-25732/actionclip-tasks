@@ -2,15 +2,45 @@ import Constants from 'expo-constants';
 import type { ItemCategory, ItemPriority, SessionWithItems } from '../types/domain';
 
 /**
- * `10.0.2.2` is the Android emulator's alias for the host machine's loopback — `localhost`
- * inside the emulator is the emulator itself.
+ * Development-only fallback. `10.0.2.2` is the Android emulator's alias for the host
+ * machine's loopback — `localhost` inside the emulator is the emulator itself.
+ *
+ * It is never used in a release build: shipping an app silently pointed at the emulator
+ * loopback turns a missing env var into "every request fails with a network error",
+ * which is far harder to diagnose than a startup failure.
  */
-const DEFAULT_BASE_URL = 'http://10.0.2.2:4000';
+const DEV_FALLBACK_BASE_URL = 'http://10.0.2.2:4000';
 
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL ??
-  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ??
-  DEFAULT_BASE_URL;
+function resolveBaseUrl(): string {
+  const configured =
+    process.env.EXPO_PUBLIC_API_BASE_URL ??
+    (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined);
+
+  if (!configured || configured.trim().length === 0) {
+    if (__DEV__) return DEV_FALLBACK_BASE_URL;
+    throw new Error(
+      'EXPO_PUBLIC_API_BASE_URL is not set. Add it to mobile/.env and rebuild — ' +
+        'EXPO_PUBLIC_ values are inlined at build time, so a running bundler must be ' +
+        'restarted with `npx expo start -c`.',
+    );
+  }
+
+  // Trailing slashes would produce "//api/v1/…"; some proxies 404 on the double slash.
+  const trimmed = configured.trim().replace(/\/+$/, '');
+
+  // Catches the paste-a-markdown-link and paste-with-quotes cases, which otherwise fail
+  // later as an opaque "Network request failed" on every single call.
+  if (!/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(trimmed)) {
+    throw new Error(
+      `EXPO_PUBLIC_API_BASE_URL is not a plain URL: ${JSON.stringify(trimmed)}. ` +
+        'It must look like https://your-service.onrender.com — no markdown, quotes, or spaces.',
+    );
+  }
+
+  return trimmed;
+}
+
+export const API_BASE_URL = resolveBaseUrl();
 
 const DEFAULT_TIMEOUT_MS = 90_000;
 
