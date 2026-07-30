@@ -1,0 +1,30 @@
+{
+  "name": "actionclip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Voice-driven post-session workflow parser: 60s audio dumps to structured tasks in GitHub and Notion.",
+  "workspaces": [
+    "backend",
+    "mobile"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n backend,mobile -c blue,magenta \"npm:dev:backend\" \"npm:dev:mobile\"",
+    "dev:backend": "npm run dev -w backend",
+    "dev:mobile": "npm run start -w mobile",
+    "build": "npm run build -w backend",
+    "test": "npm run test -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w mobile",
+    "lint": "eslint \"backend/src/**/*.ts\" \"mobile/src/**/*.{ts,tsx}\"",
+    "android": "npm run android -w mobile"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "concurrently": "^9.1.0",
+    "eslint": "^8.57.1",
+    "typescript": "^5.7.2"
+  }
+}

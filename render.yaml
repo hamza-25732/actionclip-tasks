@@ -1,0 +1,71 @@
+# Render blueprint — https://render.com/docs/blueprint-spec
+#
+# Deploys the backend only. The mobile app is an Expo client and is not hosted here.
+#
+# Apply with: Render Dashboard → New → Blueprint → point at this repo.
+# Secrets are declared with `sync: false`, which means Render prompts for them on first
+# deploy and stores them encrypted. Never put a real value in this file — it is committed.
+
+services:
+  - type: web
+    name: actionclip-backend
+    runtime: node
+    plan: free
+    region: oregon
+
+    # Build and start run from the REPO ROOT, not backend/. This is an npm workspaces
+    # monorepo: the lockfile lives at the root, so `npm ci` must run there.
+    #
+    # `--include=dev` is load-bearing. Render sets NODE_ENV=production for Node services,
+    # and npm omits devDependencies when it sees that — which would strip TypeScript and
+    # fail the build with "tsc: not found".
+    buildCommand: npm ci --include=dev && npm run build -w backend
+    startCommand: npm run start -w backend
+
+    healthCheckPath: /health
+    autoDeploy: true
+
+    # Skip a rebuild when only the mobile app changed.
+    buildFilter:
+      paths:
+        - backend/**
+        - package.json
+        - package-lock.json
+        - tsconfig.base.json
+        - render.yaml
+
+    envVars:
+      # Pin the runtime. The repo requires Node 20+; 22 is the current LTS.
+      - key: NODE_VERSION
+        value: "22"
+
+      - key: NODE_ENV
+        value: production
+
+      # Belt and braces: config/env.ts already refuses to boot if this is true while
+      # NODE_ENV=production, because it would disable authentication entirely.
+      - key: DEV_BYPASS_AUTH
+        value: "false"
+
+      # PORT is injected by Render and read via config/env.ts. Do not set it here.
+
+      # --- Required. Boot fails fast if any of these is missing. ---
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SUPABASE_URL # project REST endpoint, https://<ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+      # --- Optional. A missing pair disables one push button (503) rather than
+      #     stopping the server. ---
+      - key: GITHUB_PAT
+        sync: false
+      - key: GITHUB_OWNER
+        sync: false
+      - key: GITHUB_REPO
+        sync: false
+      - key: NOTION_SECRET
+        sync: false
+      - key: NOTION_DATABASE_ID
+        sync: false
