@@ -8,7 +8,10 @@
 
 services:
   - type: web
-    name: actionclip-backend
+    # Must match the existing Render service exactly. The service was created manually
+    # and named after the repo, so it serves https://actionclip-tasks.onrender.com — a
+    # mismatch here would make Render provision a second service rather than adopt it.
+    name: actionclip-tasks
     runtime: node
     plan: free
     region: oregon
