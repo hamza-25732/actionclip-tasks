@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import * as db from '../db/queries';
 import { ApiError, uploadAudio } from '../lib/api';
 import { deleteRecording } from '../lib/audioFiles';
+import { useAuth } from '../state/AuthProvider';
 import { queryKeys } from '../state/queryKeys';
 
 /**
@@ -24,6 +25,7 @@ export interface UploadQueue {
 
 export function useUploadQueue(): UploadQueue {
   const client = useQueryClient();
+  const { session } = useAuth();
   const [isDraining, setIsDraining] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   // Guards against a connectivity event and a foreground event racing into two drains.
@@ -35,6 +37,14 @@ export function useUploadQueue(): UploadQueue {
 
   const drain = useCallback(async () => {
     if (drainingRef.current) return;
+
+    // Every upload needs a bearer token. Draining while signed out would burn each
+    // recording's retry budget on guaranteed 401s and mark them terminally errored —
+    // so recordings simply wait until there is a session.
+    if (!session) {
+      await refreshCount();
+      return;
+    }
 
     const net = await NetInfo.fetch();
     if (!net.isConnected) {
@@ -84,7 +94,7 @@ export function useUploadQueue(): UploadQueue {
       void client.invalidateQueries({ queryKey: queryKeys.actionItems });
       void client.invalidateQueries({ queryKey: queryKeys.metrics });
     }
-  }, [client, refreshCount]);
+  }, [client, refreshCount, session]);
 
   useEffect(() => {
     void drain();

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -39,27 +39,29 @@ function ProtectedRoutes() {
   const { session, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const navigationState = useRootNavigationState();
 
   useEffect(() => {
     // Wait for persisted-session restore, or a returning user is bounced to login for a
     // frame before storage has been read.
     if (isLoading) return;
 
+    // `router.replace` throws "Attempted to navigate before mounting the Root Layout
+    // component" if the navigator is not ready yet, and an unhandled throw here is a
+    // blank white screen in a release build. `key` is only set once it has mounted.
+    if (!navigationState?.key) return;
+
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!session && !inAuthGroup) router.replace('/(auth)/login');
     else if (session && inAuthGroup) router.replace('/(tabs)');
-  }, [session, isLoading, segments, router]);
+  }, [session, isLoading, segments, router, navigationState?.key]);
 
-  if (isLoading) return <Splash message="Restoring your session…" />;
-
-  // The redirect above runs in an effect, so the Stack would otherwise render for one
-  // frame before it lands. For a signed-out user that frame mounts the tab screens —
-  // which starts the upload queue and fires authenticated requests that can only 401.
-  // Hold the splash until the route matches the session state.
-  const inAuthGroup = segments[0] === '(auth)';
-  if (!session && !inAuthGroup) return <Splash />;
-
+  // The navigator is rendered unconditionally, always. Returning anything else — even a
+  // loading state — means expo-router has nothing to navigate with, so the redirect above
+  // throws and `segments` can never change: a permanent blank screen rather than a brief
+  // one. Screens that must not run while signed out gate on the session themselves
+  // (see useUploadQueue).
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0F14' } }}>
       <Stack.Screen name="(auth)" />
