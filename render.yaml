@@ -19,6 +19,10 @@ services:
     # `--include=dev` is load-bearing. Render sets NODE_ENV=production for Node services,
     # and npm omits devDependencies when it sees that — which would strip TypeScript and
     # fail the build with "tsc: not found".
+    #
+    # Second line of defence: `npm run build` uses backend/tsconfig.build.json, which
+    # excludes tests and drops the "jest" entry from `types`. So even a partial dev
+    # install cannot reproduce TS2688 ("Cannot find type definition file for 'jest'").
     buildCommand: npm ci --include=dev && npm run build -w backend
     startCommand: npm run start -w backend
 

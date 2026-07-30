@@ -1,8 +1,18 @@
+// Editor + typecheck config. Covers src/ INCLUDING __tests__, so `npm run typecheck`
+// still checks the test suite. The production build uses tsconfig.build.json instead.
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    // node16 resolution honours each dependency's package.json "exports" and module type,
+    // which is what TypeScript 7 requires — the old "node"/"node10" resolver is removed
+    // there. `module: node16` emits CommonJS because this package has no `"type":
+    // "module"`, so the runtime shape is unchanged.
+    //
+    // This pairing only works while every dependency is require-able. @octokit/rest is
+    // held at v20 for exactly that reason; v21+ is ESM-only and reintroduces TS1479.
+    "module": "node16",
+    "moduleResolution": "node16",
+
     "lib": ["ES2022"],
     "types": ["node", "jest"],
     "outDir": "dist",

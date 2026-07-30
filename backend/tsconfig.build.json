@@ -1,0 +1,27 @@
+// Production build config. Used by `npm run build`.
+//
+// It differs from tsconfig.json in exactly two ways, both so the build survives an
+// environment where devDependencies are absent or incomplete:
+//
+//   1. `types` drops "jest". Otherwise tsc fails with
+//      `TS2688: Cannot find type definition file for 'jest'` when @types/jest is not
+//      installed — which is what happens when a host sets NODE_ENV=production and npm
+//      omits devDependencies.
+//   2. Tests are excluded, so no test file is compiled into dist/ or needs jest globals.
+//
+// Keep `npm run typecheck` pointed at tsconfig.json so the test suite is still checked
+// during development.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/__tests__/**",
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts"
+  ]
+}

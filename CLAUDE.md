@@ -20,7 +20,7 @@ npm run dev                 # backend (tsx watch, :4000) + mobile (expo start) c
 npm run typecheck           # tsc --noEmit across both workspaces — run before declaring done
 npm run lint
 npm run test                # backend jest suite
-npm run build               # backend tsc build
+npm run build               # backend tsc build (tsconfig.build.json — excludes tests)
 ```
 
 Per workspace:
@@ -225,6 +225,20 @@ banner comment to every function.
   every insert with a 23503 until `db/seed.sql` is applied.
 - `expo-sqlite` transactions are async; a missing `await` produces writes that silently
   interleave. Always await `withTransactionAsync`.
+- **The backend has two tsconfigs and they are not interchangeable.** `tsconfig.json`
+  covers `src/` including `__tests__` and is what `typecheck` uses. `tsconfig.build.json`
+  is what `build` uses: it excludes tests and drops `"jest"` from `types`, so a production
+  install without devDependencies cannot fail with TS2688. Add a compiler option to the
+  base config, not to one of them, unless it is genuinely build-only.
+- **`@octokit/rest` is held at v20 on purpose.** v21+ is ESM-only, and this package emits
+  CommonJS, so v21 fails the build with TS1479 under `moduleResolution: node16`. v20 is
+  CommonJS and resolves cleanly. Upgrading it means converting the backend to ESM —
+  which also means reworking `__dirname` in `config/env.ts` and the ts-jest setup — so it
+  is a migration, not a version bump. The API surface used here (`issues.create`) is
+  identical between v20 and v21.
+- `module` and `moduleResolution` are both `node16`, in `tsconfig.json` *and* in
+  `jest.config.js`'s ts-jest override. They must stay equal; TypeScript rejects a mismatch
+  with TS5095. Output is still CommonJS because the package has no `"type": "module"`.
 - **Do not bump `nativewind` past 4.1.x on this SDK.** 4.2.x depends on
   `react-native-css-interop@0.2.x`, whose Babel preset hard-codes
   `react-native-worklets/plugin` — the Reanimated **4** plugin. Expo SDK 52 ships
