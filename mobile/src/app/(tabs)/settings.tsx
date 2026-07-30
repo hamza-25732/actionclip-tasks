@@ -1,7 +1,9 @@
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Screen from '../../components/ui/Screen';
 import { useIntegrationStatus } from '../../hooks/useActionItems';
 import { API_BASE_URL } from '../../lib/api';
+import { useAuth } from '../../state/AuthProvider';
 
 type RowProps = {
   name: string;
@@ -35,6 +37,27 @@ function IntegrationRow({ name, configured, detail }: RowProps) {
 
 export default function SettingsScreen() {
   const { data: status, isLoading, error } = useIntegrationStatus();
+  const { email, signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const confirmSignOut = () => {
+    Alert.alert('Sign out?', 'Recordings already on this device stay here.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => {
+          setSigningOut(true);
+          // The session change is observed in app/_layout.tsx, which redirects to login.
+          void signOut()
+            .catch((err: unknown) =>
+              Alert.alert('Could not sign out', err instanceof Error ? err.message : ''),
+            )
+            .finally(() => setSigningOut(false));
+        },
+      },
+    ]);
+  };
 
   return (
     <Screen>
@@ -90,6 +113,30 @@ export default function SettingsScreen() {
           Backend
         </Text>
         <Text className="text-xs text-muted">{API_BASE_URL}</Text>
+
+        <View className="my-2 mt-6 h-px bg-line" />
+
+        <Text className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
+          Account
+        </Text>
+        <Text className="mb-3 text-sm text-ink">{email ?? 'Not signed in'}</Text>
+
+        <Pressable
+          onPress={confirmSignOut}
+          disabled={signingOut}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          accessibilityState={{ disabled: signingOut, busy: signingOut }}
+          className={`min-h-11 items-center justify-center rounded-lg border border-danger/30 bg-danger/10 active:opacity-70 ${
+            signingOut ? 'opacity-50' : ''
+          }`}
+        >
+          {signingOut ? (
+            <ActivityIndicator size="small" color="#F87171" />
+          ) : (
+            <Text className="text-xs font-semibold text-danger">Sign out</Text>
+          )}
+        </Pressable>
       </ScrollView>
     </Screen>
   );

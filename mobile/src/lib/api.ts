@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { supabase } from './supabase';
 import type { ItemCategory, ItemPriority, SessionWithItems } from '../types/domain';
 
 /**
@@ -84,12 +85,26 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * Every `/api/v1` route on the backend requires `Authorization: Bearer <supabase-jwt>`.
+ *
+ * `getSession()` returns the persisted session and refreshes it when the access token has
+ * expired, so this is read per request rather than captured once — a cached token would
+ * start 401ing an hour into a session.
+ */
+async function authorizationHeader(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) return {};
+  return { Authorization: `Bearer ${data.session.access_token}` };
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   options.signal?.addEventListener('abort', () => controller.abort());
 
   const isFormData = options.body instanceof FormData;
+  const auth = await authorizationHeader();
 
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1${path}`, {
@@ -98,6 +113,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         ...(isFormData || options.body === undefined
           ? {}
           : { 'Content-Type': 'application/json' }),
+        ...auth,
         ...options.headers,
       },
       body: isFormData ? (options.body as FormData) : options.body ? JSON.stringify(options.body) : null,

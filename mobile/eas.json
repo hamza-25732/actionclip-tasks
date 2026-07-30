@@ -10,13 +10,17 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://actionclip-tasks.onrender.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://actionclip-tasks.onrender.com",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gorbordxhffzmpthggah.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdvcmJvcmR4aGZmem1wdGhnZ2FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU0MDg3NjQsImV4cCI6MjEwMDk4NDc2NH0.WMPVqzbyCyDWo8_D2J7KJsTRXr19hl4FlHo0gDGlrms"
       }
     },
     "preview-local-api": {
       "extends": "preview",
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://10.0.2.2:4000"
+        "EXPO_PUBLIC_API_BASE_URL": "http://10.0.2.2:4000",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gorbordxhffzmpthggah.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdvcmJvcmR4aGZmem1wdGhnZ2FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU0MDg3NjQsImV4cCI6MjEwMDk4NDc2NH0.WMPVqzbyCyDWo8_D2J7KJsTRXr19hl4FlHo0gDGlrms"
       }
     },
     "production": {
@@ -24,7 +28,9 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://actionclip-tasks.onrender.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://actionclip-tasks.onrender.com",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gorbordxhffzmpthggah.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdvcmJvcmR4aGZmem1wdGhnZ2FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU0MDg3NjQsImV4cCI6MjEwMDk4NDc2NH0.WMPVqzbyCyDWo8_D2J7KJsTRXr19hl4FlHo0gDGlrms"
       }
     }
   },

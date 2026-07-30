@@ -67,7 +67,12 @@ The five integration vars are optional on purpose: the capture pipeline is usefu
 them, so a missing credential disables one button (503 `INTEGRATION_NOT_CONFIGURED`)
 rather than stopping the server.
 
-Mobile env: only `EXPO_PUBLIC_API_BASE_URL` (from `mobile/.env`). Anything prefixed
+Mobile env (`mobile/.env`): `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and
+`EXPO_PUBLIC_SUPABASE_ANON_KEY`. The anon key is *meant* to ship in the client — RLS is
+what protects the data — but the **service-role key must never** appear under `mobile/`;
+`lib/supabase.ts` throws if it detects one. Cloud builds do not receive `mobile/.env`
+(it is gitignored), so every one of these must also be listed in the `env` block of the
+build profile in `mobile/eas.json` or the APK crashes on launch. Anything prefixed
 `EXPO_PUBLIC_` **ships inside the app bundle and is readable by anyone** — so no vendor
 keys, no service-role key, no secrets of any kind may ever carry that prefix or appear
 anywhere under `mobile/`.
@@ -181,6 +186,10 @@ banner comment to every function.
 | SQLite schema / migrations | `mobile/src/db/migrations.ts` |
 | Mobile SQL | `mobile/src/db/queries.ts` |
 | Screens | `mobile/src/app/(tabs)/{index,board,settings}.tsx` |
+| Auth screens | `mobile/src/app/(auth)/{login,signup}.tsx` |
+| Session state + sign in/up/out | `mobile/src/state/AuthProvider.tsx` |
+| Supabase client (mobile) | `mobile/src/lib/supabase.ts` |
+| Route protection | `mobile/src/app/_layout.tsx` (`ProtectedRoutes`) |
 | Recording logic | `mobile/src/hooks/useAudioRecorder.ts` |
 | Upload queue / offline drain | `mobile/src/hooks/useUploadQueue.ts` |
 | HTTP client | `mobile/src/lib/api.ts` |
@@ -223,6 +232,14 @@ banner comment to every function.
 - Both `user_id` columns are foreign keys onto `auth.users`. `DEV_BYPASS_AUTH=true` uses a
   fixed synthetic user id that has never signed up, so a fresh Supabase project rejects
   every insert with a 23503 until `db/seed.sql` is applied.
+- **Route types are generated, not committed.** `experiments.typedRoutes` writes
+  `mobile/.expo/types/router.d.ts`, and `.expo/` is gitignored — so on a fresh clone
+  `npm run typecheck` fails on every `router.push(...)` until the dev server has run once
+  (`npx expo start`) to regenerate it. Adding a route means regenerating before the types
+  will accept it.
+- Auth state has exactly one redirect authority: `ProtectedRoutes` in
+  `mobile/src/app/_layout.tsx`. Screens must not navigate on sign-in/out themselves —
+  two components racing to redirect is how you get a navigation loop.
 - `expo-sqlite` transactions are async; a missing `await` produces writes that silently
   interleave. Always await `withTransactionAsync`.
 - **The backend has two tsconfigs and they are not interchangeable.** `tsconfig.json`

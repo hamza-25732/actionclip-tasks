@@ -102,6 +102,11 @@ After deploying, repoint the app at it:
 echo "EXPO_PUBLIC_API_BASE_URL=https://<your-service>.onrender.com" > mobile/.env
 ```
 
+The app also needs Supabase credentials for sign-in — `EXPO_PUBLIC_SUPABASE_URL` and
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` from Dashboard → Settings → API. Use the **anon** key, not
+`service_role`. Both must be repeated in the `env` block of `mobile/eas.json`, because EAS
+builds from your git archive and `mobile/.env` is gitignored.
+
 ## Integration tokens
 
 GitHub and Notion credentials live in `backend/.env` as `GITHUB_PAT`, `GITHUB_OWNER`,
