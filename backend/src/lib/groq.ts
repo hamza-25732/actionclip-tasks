@@ -3,7 +3,7 @@ import { env } from '../config/env';
 
 /**
  * One Groq client serves both pipeline stages — transcription (`whisper-large-v3-turbo`)
- * and extraction (`llama-3.3-70b-versatile`) — so it lives here rather than being
+ * and extraction (`openai/gpt-oss-120b`) — so it lives here rather than being
  * constructed per service.
  */
 

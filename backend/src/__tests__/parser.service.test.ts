@@ -161,16 +161,18 @@ describe('parseTranscript', () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
-  it('requests JSON mode at temperature zero', async () => {
+  it('requests the replacement default model in JSON mode at temperature zero', async () => {
     mockClient(reply(plan()));
 
     await parseTranscript('the login flow is broken');
 
     const params = create.mock.calls[0]?.[0] as {
+      model: string;
       response_format: { type: string };
       temperature: number;
       messages: Array<{ role: string; content: string }>;
     };
+    expect(params.model).toBe('openai/gpt-oss-120b');
     expect(params.response_format).toEqual({ type: 'json_object' });
     expect(params.temperature).toBe(0);
     // Groq's JSON mode rejects a request whose prompt never mentions JSON.

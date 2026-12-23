@@ -39,10 +39,9 @@ export const ParsedSessionSchema = z.object({
 /**
  * The target shape, described for the model inside the system prompt.
  *
- * `llama-3.3-70b-versatile` supports Groq's JSON *mode* (`response_format:
+ * The extraction model uses Groq JSON Object Mode (`response_format:
  * { type: 'json_object' }`), which guarantees syntactically valid JSON but does NOT
- * constrain the shape — Groq's schema-enforcing structured outputs are limited to other
- * model families. So the schema has to be stated in the prompt, and `ParsedSessionSchema`
+ * constrain the shape. The schema is stated in the prompt, and `ParsedSessionSchema`
  * above is what actually enforces it. Keep the two in sync; `schema.test.ts` pins them.
  */
 export const PARSED_SESSION_JSON_SCHEMA = {

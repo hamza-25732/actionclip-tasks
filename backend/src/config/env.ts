@@ -16,7 +16,7 @@ const EnvSchema = z.object({
   // One key covers both stages: Groq serves transcription and extraction.
   GROQ_API_KEY: z.string().min(1, 'GROQ_API_KEY is required for transcription and extraction'),
   GROQ_TRANSCRIPTION_MODEL: z.string().min(1).default('whisper-large-v3-turbo'),
-  GROQ_MODEL: z.string().min(1).default('llama-3.3-70b-versatile'),
+  GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
 
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),

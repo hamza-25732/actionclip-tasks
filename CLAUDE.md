@@ -52,7 +52,7 @@ fallback to make a boot error go away.
 | `NODE_ENV` | no (`development`) | `development` \| `production` \| `test` |
 | `GROQ_API_KEY` | yes | The only AI credential — covers transcription **and** extraction |
 | `GROQ_TRANSCRIPTION_MODEL` | no | defaults to `whisper-large-v3-turbo` |
-| `GROQ_MODEL` | no | defaults to `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | no | defaults to `openai/gpt-oss-120b` |
 | `SUPABASE_URL` | yes | Project REST endpoint `https://<ref>.supabase.co` — **not** the Postgres DSN |
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | backend only — never reference from `mobile/` |
 | `SUPABASE_DB_URL` | no | Postgres DSN; used only to apply `db/*.sql`, never read by the app |
@@ -268,9 +268,9 @@ banner comment to every function.
   it is NativeWind's transitive dep. That is deliberate: it forces npm to hoist the
   package to the workspace root, where the root-level `expo-router` can resolve
   `react-native-css-interop/jsx-runtime`. Without it, Metro fails on that import.
-- **`llama-3.3-70b-versatile` supports Groq JSON *mode*, not schema-enforced structured
-  outputs.** `response_format: { type: 'json_object' }` guarantees valid JSON syntax and
-  nothing about the shape. `ParsedSessionSchema` (zod) is the real enforcement, and the
+- **The parser uses Groq JSON *mode* with `openai/gpt-oss-120b`.**
+  `response_format: { type: 'json_object' }` guarantees valid JSON syntax and nothing
+  about the shape. `ParsedSessionSchema` (zod) is the real enforcement, and the
   one-shot repair round-trip is load-bearing — do not delete it as redundant.
 - Groq's JSON mode **rejects a request whose prompt never contains the word "JSON"**. The
   schema block in `PARSER_SYSTEM_PROMPT` satisfies that; a test pins it.

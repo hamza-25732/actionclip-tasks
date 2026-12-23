@@ -11,7 +11,7 @@ Version 1.0 · Owner: Platform Engineering · Status: Implementation baseline
 ActionClip is a hands-free Android utility for rapid post-session logging. After a gaming,
 coding, or creative session the user taps a single floating button and speaks for up to
 60 seconds. The audio is transcribed (Groq `whisper-large-v3-turbo`), parsed into a strict
-JSON action plan (Groq `llama-3.3-70b-versatile`), and the resulting action items are
+JSON action plan (Groq `openai/gpt-oss-120b`), and the resulting action items are
 pushed on demand to GitHub Issues or a Notion database. Groq is the sole AI provider, so
 the backend needs exactly one vendor credential.
 
@@ -73,7 +73,7 @@ actionclip/
 │       │   └── notion.controller.ts
 │       ├── services/
 │       │   ├── transcription.service.ts   # Groq whisper-large-v3-turbo
-│       │   ├── parser.service.ts          # Groq llama-3.3-70b-versatile, JSON mode
+│       │   ├── parser.service.ts          # Groq openai/gpt-oss-120b, JSON mode
 │       │   ├── pipeline.service.ts        # orchestration: audio → transcript → plan → persist
 │       │   ├── github.service.ts          # @octokit/rest
 │       │   └── notion.service.ts          # @notionhq/client
@@ -188,7 +188,7 @@ extract a shared package.
 │  transcription.service ──► Groq whisper-large-v3-turbo             │
 │       │                     returns raw transcript text            │
 │       ▼                                                            │
-│  parser.service ──► Groq llama-3.3-70b-versatile (JSON mode, §6)   │
+│  parser.service ──► Groq openai/gpt-oss-120b (JSON mode, §6)   │
 │       │              returns ParsedSession                         │
 │       ▼                                                            │
 │  zod ParsedSessionSchema.parse()  ──► reject/repair loop (1 retry) │
@@ -503,9 +503,9 @@ hitbox, keybind, Figma, sprint"`), which measurably reduces mis-transcription of
 Language is pinned to `en` to prevent spurious translation on noisy input, and
 `temperature: 0` keeps the decode deterministic.
 
-All structure comes from stage two: **`llama-3.3-70b-versatile`** at `temperature: 0`.
-Extraction from a 60-second transcript is a bounded, mechanical task, and a 70B model at
-Groq's latency is a good fit for a UX where the user is waiting on the result.
+All structure comes from stage two: **`openai/gpt-oss-120b`** at `temperature: 0`.
+Extraction from a 60-second transcript is a bounded task. Re-measure latency and task
+quality with the replacement model before relying on it in a live demo.
 
 ### 6.2 JSON mode, and what it does *not* guarantee
 
@@ -513,10 +513,10 @@ Groq's latency is a good fit for a UX where the user is waiting on the result.
 guarantees **syntactically valid JSON** — no prose preamble, no markdown fence, no trailing
 commentary, the three failure modes that break naive `JSON.parse` pipelines.
 
-It guarantees **nothing about the shape**. Groq's schema-enforcing structured outputs
-(`response_format: { type: 'json_schema' }`) are limited to other model families;
-`llama-3.3-70b-versatile` is a JSON-mode model. A hallucinated enum value, a missing
-`priority`, or an invented property is entirely possible and must be caught downstream.
+It guarantees **nothing about the shape**. Although `openai/gpt-oss-120b` also supports
+schema-enforcing structured outputs, this application deliberately retains JSON Object
+Mode and local schema validation. A hallucinated enum value, a missing `priority`, or an
+invented property is entirely possible and must be caught downstream.
 
 Two consequences drive the design:
 
@@ -639,11 +639,13 @@ whether two phrasings mean the same thing.
 
 ### 6.5 Cost and latency budget
 
+Historical design estimates for the original model; not measurements of GPT-OSS 120B.
+
 | Stage | Typical | p95 |
 |---|---|---|
 | Upload (60s m4a ≈ 500 KB, LTE) | 1.2s | 4s |
 | Groq `whisper-large-v3-turbo` | 1.0s | 3s |
-| Groq `llama-3.3-70b-versatile` | 1.0s | 3s |
+| Groq extraction (historical Llama 3.3 70B budget; retest GPT-OSS) | 1.0s | 3s |
 | Persist | 0.2s | 0.6s |
 | **End to end** | **~3.5s** | **~11s** |
 

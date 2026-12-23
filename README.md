@@ -33,7 +33,7 @@ cp .env.example backend/.env
 
 Fill in `backend/.env` — a [Groq API key](https://console.groq.com/keys) plus your Supabase
 URL and service-role key. Groq covers both AI stages: `whisper-large-v3-turbo` for
-transcription and `llama-3.3-70b-versatile` for extraction. Then apply the database schema:
+transcription and `openai/gpt-oss-120b` for extraction. Then apply the database schema:
 
 ```bash
 psql "$SUPABASE_DB_URL" -f backend/db/schema.sql -f backend/db/policies.sql -f backend/db/seed.sql
@@ -74,6 +74,18 @@ npm run start -w mobile
 ```bash
 npm run typecheck && npm run test
 ```
+
+Optional live model smoke test (uses your local Groq key, sends only synthetic
+transcripts, and does not connect to Supabase, GitHub, Notion, or Render):
+
+```bash
+npm run build
+node backend/scripts/smoke-groq.cjs
+```
+
+If an existing configuration overrides `GROQ_MODEL`, set it to
+`openai/gpt-oss-120b` in your test environment once the smoke test passes.
+Whisper transcription is unchanged.
 
 ## Deploy (Render)
 
