@@ -163,11 +163,11 @@ extract a shared package.
 │  [Tap Record]                                                      │
 │       │                                                            │
 │       ▼                                                            │
-│  useAudioRecorder ── expo-av Audio.Recording (HIGH_QUALITY, .m4a)   │
-│       │  · 60s hard cap via setTimeout + onRecordingStatusUpdate    │
+│  useAudioRecorder ── expo-audio recorder (HIGH_QUALITY, .m4a)       │
+│       │  · 60s hard cap via setTimeout; status polled every 100ms   │
 │       │  · metering samples @ 100ms → ring buffer → <Waveform/>     │
 │       ▼                                                            │
-│  stopAndUnloadAsync() → cache URI                                  │
+│  recorder.stop() → recorder.uri (cache)                            │
 │       │                                                            │
 │       ▼                                                            │
 │  FileSystem.moveAsync → documentDirectory/recordings/<uuid>.m4a     │
@@ -251,7 +251,7 @@ credential store keyed by user — a materially different design, not a config c
 | Transcription 4xx (bad audio) | Row → `error` with `error_message`; card offers Delete / Re-record. Not retried. |
 | Groq 5xx or 429 | Backend retries twice internally; then 503 → client marks `failed` (retryable). |
 | Extraction returns off-schema JSON | One repair round-trip (§6.4). Second failure → 502 `PARSE_FAILED`; transcript is still persisted so nothing spoken is lost. |
-| App killed mid-recording | `expo-av` file remains in cache. On boot, `reconcileOrphans()` scans the recordings dir and re-inserts unreferenced files as `queued`. |
+| App killed mid-recording | The recorder's file remains in cache. On boot, `reconcileOrphans()` scans the recordings dir and re-inserts unreferenced files as `queued`. |
 | Integration push fails | Card keeps `pushed_target=null`; error toast with the provider's message. Safe to retry — idempotency key prevents duplicates. |
 
 ---
@@ -704,17 +704,16 @@ Notes that matter on modern Android:
 ### 7.2 Audio session and background behaviour
 
 ```ts
-await Audio.setAudioModeAsync({
-  allowsRecordingIOS: true,
-  playsInSilentModeIOS: true,
-  staysActiveInBackground: true,
-  shouldDuckAndroid: true,
-  interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-  playThroughEarpieceAndroid: false,
+await setAudioModeAsync({      // from expo-audio
+  allowsRecording: true,
+  playsInSilentMode: true,
+  allowsBackgroundRecording: true,
+  interruptionMode: 'duckOthers',
+  shouldRouteThroughEarpiece: false,
 });
 ```
 
-`staysActiveInBackground: true` requires `expo-av`'s background mode; combined with
+`allowsBackgroundRecording: true` needs `enableBackgroundRecording` in the `expo-audio` config plugin (app.json); combined with
 `FOREGROUND_SERVICE_MICROPHONE` this lets a recording survive the user tabbing away for the
 full 60 seconds. The 60s ceiling is deliberate — it keeps us inside what a short-lived
 foreground service can do without OEM battery managers intervening.

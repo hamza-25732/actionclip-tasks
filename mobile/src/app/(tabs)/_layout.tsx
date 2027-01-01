@@ -1,8 +1,9 @@
+import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
 
 /** Text glyphs keep the bundle free of an icon font for three tabs. */
-function TabGlyph({ glyph, color }: { glyph: string; color: string }) {
+function TabGlyph({ glyph, color }: { glyph: string; color: ColorValue }) {
   return <Text style={{ color, fontSize: 18 }}>{glyph}</Text>;
 }
 

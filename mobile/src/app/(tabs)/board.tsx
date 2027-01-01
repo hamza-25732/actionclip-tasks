@@ -108,7 +108,7 @@ export default function TaskBoardScreen() {
           />
         )}
         ListEmptyComponent={
-          isLoading ? null : (
+          isLoading ? undefined : (
             <EmptyState
               title={filter === 'open' ? 'Nothing open' : 'No tasks yet'}
               body={

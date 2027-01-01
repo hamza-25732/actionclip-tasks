@@ -37,9 +37,10 @@
       "expo-router",
       "expo-secure-store",
       [
-        "expo-av",
+        "expo-audio",
         {
-          "microphonePermission": "ActionClip records a 60-second voice note so it can turn what you say into tasks."
+          "microphonePermission": "ActionClip records a 60-second voice note so it can turn what you say into tasks.",
+          "enableBackgroundRecording": true
         }
       ],
       "expo-sqlite"
