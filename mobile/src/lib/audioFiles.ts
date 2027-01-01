@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { insertQueuedSession, listReferencedAudioUris } from '../db/queries';
 
 /**

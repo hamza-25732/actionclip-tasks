@@ -149,7 +149,7 @@ Rules:
 - All SQL lives in `src/db/queries.ts` as typed functions. No SQL string in a component or
   screen. Always parameterize — never interpolate a value into SQL.
 - Clean up on unmount: recording objects, intervals, and subscriptions. `useAudioRecorder`
-  owns the recorder lifecycle; nothing else may call `expo-av` directly.
+  owns the recorder lifecycle; nothing else may call `expo-audio` directly.
 
 ### Naming
 
@@ -227,7 +227,7 @@ banner comment to every function.
   the OS. This is why `mobile/app.json` declares it and why full recording behaviour needs
   a development build rather than Expo Go.
 - `WRITE_EXTERNAL_STORAGE` is a no-op on API 33+. Audio goes to
-  `FileSystem.documentDirectory` and needs no storage permission — do not write code that
+  `FileSystem.documentDirectory` (from `expo-file-system/legacy`) and needs no storage permission — do not write code that
   depends on that permission being granted.
 - Both `user_id` columns are foreign keys onto `auth.users`. `DEV_BYPASS_AUTH=true` uses a
   fixed synthetic user id that has never signed up, so a fresh Supabase project rejects
@@ -256,14 +256,12 @@ banner comment to every function.
 - `module` and `moduleResolution` are both `node16`, in `tsconfig.json` *and* in
   `jest.config.js`'s ts-jest override. They must stay equal; TypeScript rejects a mismatch
   with TS5095. Output is still CommonJS because the package has no `"type": "module"`.
-- **Do not bump `nativewind` past 4.1.x on this SDK.** 4.2.x depends on
-  `react-native-css-interop@0.2.x`, whose Babel preset hard-codes
-  `react-native-worklets/plugin` — the Reanimated **4** plugin. Expo SDK 52 ships
-  Reanimated 3, so the bundler dies with `Cannot find module
-  'react-native-worklets/plugin'`. Installing `react-native-worklets` is the wrong fix:
-  it declares `react-native: "0.83 - 0.86"` and would break the Android build. The pins
-  are `nativewind@~4.1.23` + `react-native-css-interop@0.1.22`. Revisit only when the
-  whole project moves to an SDK with Reanimated 4.
+- The app is on **Expo SDK 58** (React 19.3, React Native 0.88, Reanimated 4.7). Reanimated 4
+  needs `react-native-worklets`, pinned to the version SDK 58 bundles (0.13.3); its peer range
+  is `react-native: "0.86 - 0.88"`, so bump both together with the SDK. NativeWind is on
+  `~4.2` with `react-native-css-interop@0.2.x`, whose Babel preset uses
+  `react-native-worklets/plugin`. Keep native package versions equal to
+  `node_modules/expo/bundledNativeModules.json` (`npx expo install --check`).
 - `react-native-css-interop` is listed as a direct dependency of `mobile/` even though
   it is NativeWind's transitive dep. That is deliberate: it forces npm to hoist the
   package to the workspace root, where the root-level `expo-router` can resolve

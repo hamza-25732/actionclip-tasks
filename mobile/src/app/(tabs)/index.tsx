@@ -108,7 +108,7 @@ export default function DashboardScreen() {
           </View>
         }
         ListEmptyComponent={
-          isLoading ? null : (
+          isLoading ? undefined : (
             <EmptyState
               title="No voice logs yet"
               body="Hit record after your next session and say what happened. ActionClip turns it into tasks."

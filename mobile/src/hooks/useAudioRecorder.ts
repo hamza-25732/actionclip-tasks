@@ -1,4 +1,9 @@
-import { Audio, InterruptionModeAndroid } from 'expo-av';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder as useExpoAudioRecorder,
+} from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { insertQueuedSession } from '../db/queries';
 import { persistRecording } from '../lib/audioFiles';
@@ -6,8 +11,8 @@ import { uuid } from '../lib/format';
 import { MAX_RECORDING_MS } from '../types/domain';
 
 /**
- * Owns the entire `expo-av` recorder lifecycle. Nothing else in the app may touch
- * `Audio.Recording` — see CLAUDE.md.
+ * Owns the entire `expo-audio` recorder lifecycle. Nothing else in the app may touch
+ * the recorder — see CLAUDE.md.
  */
 
 /** Fixed ring buffer: the visualizer allocates nothing per frame. */
@@ -28,7 +33,7 @@ export interface UseAudioRecorder {
   cancel: () => Promise<void>;
 }
 
-/** expo-av reports dBFS (about -160 silent, 0 peak). Map to a usable 0–1 range. */
+/** expo-audio reports dBFS (about -160 silent, 0 peak). Map to a usable 0–1 range. */
 function normalizeMetering(db: number | undefined): number {
   if (db === undefined || !Number.isFinite(db)) return 0;
   const floor = -55;
@@ -41,7 +46,9 @@ export function useAudioRecorder(): UseAudioRecorder {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  // expo-audio owns the native recorder and releases it when the component unmounts.
+  const recorder = useExpoAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const recordingRef = useRef(false);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -54,31 +61,35 @@ export function useAudioRecorder(): UseAudioRecorder {
 
   const teardown = useCallback(async () => {
     clearTimers();
-    const recording = recordingRef.current;
-    recordingRef.current = null;
-    if (recording) {
-      await recording.stopAndUnloadAsync().catch(() => undefined);
+    const wasRecording = recordingRef.current;
+    recordingRef.current = false;
+    if (wasRecording) {
+      // On unmount expo-audio may already have released the native recorder.
+      try {
+        await recorder.stop();
+      } catch {
+        // Already stopped or released.
+      }
     }
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(() => undefined);
-  }, [clearTimers]);
+    await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+  }, [clearTimers, recorder]);
 
   // A recorder left loaded holds the microphone and blocks other apps.
   useEffect(() => () => void teardown(), [teardown]);
 
   /** Stops, persists the file, and queues a session row. Returns the new session id. */
   const stopInternal = useCallback(async (): Promise<string | null> => {
-    const recording = recordingRef.current;
-    if (!recording) return null;
+    if (!recordingRef.current) return null;
 
-    recordingRef.current = null;
+    recordingRef.current = false;
     clearTimers();
     setState('saving');
 
     try {
-      const status = await recording.getStatusAsync();
-      await recording.stopAndUnloadAsync();
+      const status = recorder.getStatus();
+      await recorder.stop();
 
-      const cacheUri = recording.getURI();
+      const cacheUri = recorder.uri;
       if (!cacheUri) throw new Error('The recording produced no file.');
 
       const id = uuid();
@@ -96,9 +107,9 @@ export function useAudioRecorder(): UseAudioRecorder {
       setError(err instanceof Error ? err.message : 'Could not save the recording.');
       return null;
     } finally {
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(() => undefined);
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
     }
-  }, [clearTimers, elapsedMs]);
+  }, [clearTimers, elapsedMs, recorder]);
 
   const start = useCallback(async () => {
     if (recordingRef.current) return;
@@ -109,43 +120,35 @@ export function useAudioRecorder(): UseAudioRecorder {
     try {
       // Requested here rather than at cold start: asking in context materially improves
       // grant rates, and some OEMs auto-deny an out-of-context prompt.
-      const permission = await Audio.requestPermissionsAsync();
+      const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
         setState('denied');
         return;
       }
 
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
         // Requires FOREGROUND_SERVICE_MICROPHONE on API 34+, declared in app.json.
-        staysActiveInBackground: true,
-        shouldDuckAndroid: true,
-        interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-        playThroughEarpieceAndroid: false,
+        allowsBackgroundRecording: true,
+        interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
       });
 
-      const recording = new Audio.Recording();
-      // The preset's nested option objects declare optional properties without `| undefined`,
-      // which `exactOptionalPropertyTypes` rejects on spread. The shape is correct at
-      // runtime — expo-av's own preset — so assert rather than loosen the compiler option.
-      await recording.prepareToRecordAsync({
-        ...Audio.RecordingOptionsPresets.HIGH_QUALITY,
-        isMeteringEnabled: true,
-      } as Audio.RecordingOptions);
-
-      recording.setProgressUpdateInterval(METERING_INTERVAL_MS);
-      recording.setOnRecordingStatusUpdate((status) => {
-        if (!status.isRecording) return;
-        setElapsedMs(status.durationMillis);
-        setLevels((prior) => [...prior.slice(1), normalizeMetering(status.metering)]);
-      });
-
-      await recording.startAsync();
-      recordingRef.current = recording;
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      recordingRef.current = true;
       setElapsedMs(0);
       setLevels(new Array(WAVEFORM_SLOTS).fill(0));
       setState('recording');
+
+      // expo-audio has no progress callback, so poll the status for the visualizer.
+      tickRef.current = setInterval(() => {
+        const status = recorder.getStatus();
+        if (!status.isRecording) return;
+        setElapsedMs(status.durationMillis);
+        setLevels((prior) => [...prior.slice(1), normalizeMetering(status.metering)]);
+      }, METERING_INTERVAL_MS);
 
       // Hard cap. The status callback is not a reliable stop trigger on all OEM builds,
       // so the timer is authoritative.
@@ -157,7 +160,7 @@ export function useAudioRecorder(): UseAudioRecorder {
       setState('idle');
       setError(err instanceof Error ? err.message : 'Could not start recording.');
     }
-  }, [teardown, stopInternal]);
+  }, [teardown, stopInternal, recorder]);
 
   const cancel = useCallback(async () => {
     await teardown();
